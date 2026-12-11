@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yes or no</title>
+<meta name="theme-color" content="#02050f">
+<meta name="description" content="Tap for a random yes or no.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+@font-face{font-family:Cinzel;font-weight:500;font-display:swap;src:url(cinzel-500.woff2) format("woff2")}
+@font-face{font-family:Cinzel;font-weight:700;font-display:swap;src:url(cinzel-700.woff2) format("woff2")}
+/* One screen: a deep-blue field of drifting words and question marks; the losing word drains away. */
+:root{color-scheme:dark;--deep:#02050f;--mid:#091436;--yes:#a9d6ff;--no:#4f74ff;--q:#33488f;--mute:#6f86c9;
+--display:"Cinzel","Trajan Pro",Georgia,serif}
+html,body{height:100%;margin:0}
+body{background:var(--deep);color:var(--mute);font-family:var(--display);overflow:hidden;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#go{all:unset;box-sizing:border-box;position:relative;display:block;width:100%;height:100%;cursor:pointer;
+background:radial-gradient(110% 80% at 50% 42%,var(--mid),var(--deep) 72%)}
+#go:focus-visible{outline:2px solid var(--yes);outline-offset:-6px}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#veil{position:absolute;inset:0;pointer-events:none;background:radial-gradient(90% 70% at 50% 50%,transparent 40%,var(--deep) 100%)}
+#hint{position:absolute;left:16px;right:16px;bottom:30px;text-align:center;font-size:13px;font-weight:500;letter-spacing:.32em;text-transform:uppercase;transition:opacity 1s ease}
+#answer{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%) scale(1.4);font-size:min(30vw,170px);opacity:0;filter:blur(28px);pointer-events:none;transition:opacity .9s ease,filter .9s ease,transform .9s ease}
+#answer.on{opacity:1;filter:blur(0px);transform:translateY(-50%) scale(1);transition:opacity 2.4s ease,filter 2.6s ease,transform 2.8s cubic-bezier(.15,.7,.2,1)}
+#glyphs{display:flex;justify-content:center;align-items:center;gap:.5em;filter:drop-shadow(0 0 12px #7fb8ff) drop-shadow(0 0 40px #3a6cff);transition:gap .9s ease}
+#answer.on #glyphs{gap:.08em;transition:gap 2.8s cubic-bezier(.15,.7,.2,1)}
+#glyphs svg{display:block;height:.7em;width:auto;flex:none;fill:#fff;overflow:visible}
+#sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<button id="go" type="button" aria-label="Get a random yes or no">
+  <canvas id="c" aria-hidden="true"></canvas>
+  <span id="veil"></span>
+  <span id="answer" aria-hidden="true"><span id="glyphs"></span></span>
+  <span id="hint">Ask, then tap</span>
+  <span id="sr" aria-live="polite"></span>
+</button>
+<script>
+(function(){
+  var go=document.getElementById('go'),cv=document.getElementById('c'),ctx=cv.getContext('2d'),
+      hint=document.getElementById('hint'),sr=document.getElementById('sr'),
+      ans=document.getElementById('answer'),dust=[],rot=0,ra=.07,tra=.07,wave=-1,
+      W=0,H=0,EACH=26,QS=18,words=[],phase='idle',m=1,tm=1,timers=[],
+      FONT='Cinzel,"Trajan Pro",Georgia,serif',COL={YES:'#a9d6ff',NO:'#4f74ff','?':'#33488f'},
+      calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // The big answer is drawn from merged letter outlines, not live text: on some phones the font's own letters show a hairline seam at this size.
+  var G={"Y":{"w":702,"d":"M543 72Q552 58 548 44Q544 29 533 20Q522 10 508 10H496V0H735V10H721Q690 10 662 28Q635 46 620 69H619L423 382V627Q423 653 442 672Q461 690 487 690H499V700H196V690H209Q235 690 254 672Q272 653 273 627V382L83 69Q69 46 42 28Q15 10 -17 10H-31V0H300V10H287Q265 10 254 30Q242 50 251 71L395 331Z"},"E":{"w":632,"d":"M606 495 560 700H42V690H55Q81 690 100 672Q118 653 119 627V73Q118 47 100 28Q81 10 55 10H42V0H423Q445 0 470 -3Q494 -6 515 -10Q536 -14 545 -18V157H535V145Q535 99 508 71Q484 47 447 43H269V334H401Q438 333 462 308Q486 284 486 247V240H496V470H486V462Q486 425 462 401Q438 377 401 376H269V657H400Q450 657 488 638Q526 618 553 582Q580 545 596 495Z"},"S":{"w":578,"d":"M277 -14Q297 -14 326 -12Q356 -10 388 -7Q399 -5 409 -4H476L475 8L463 143H453Q453 91 414 60Q376 28 312 28Q254 28 218 56Q183 84 181 124Q180 154 200 176Q220 198 251 217L442 341Q488 367 512 409Q535 451 532 507Q527 605 457 660Q387 714 267 714Q223 714 182 706Q140 699 108 686Q76 672 57 653Q49 631 50 600Q51 569 60 537Q68 505 81 484H90Q86 535 108 578Q131 622 174 648Q218 673 278 672Q344 671 380 638Q416 606 416 560Q416 529 398 504Q379 479 337 456L162 340Q109 310 85 263Q61 216 66 161Q71 109 97 70Q123 30 168 8Q214 -14 277 -14Z"},"N":{"w":865,"d":"M108 -15 613 466V71Q612 45 594 28Q577 10 551 10H532V0H835V10H817Q792 10 774 28Q756 45 755 71V586Q755 623 758 652Q761 682 764 698L767 714H758L252 233L253 629Q253 654 271 672Q289 690 314 690H333V700H30V690H49Q74 690 92 672Q110 654 110 629V110Q110 54 104 19L98 -15Z"},"O":{"w":879,"d":"M442 -14Q562 -14 650 30Q739 75 788 156Q836 237 836 350Q836 462 788 544Q739 625 650 670Q562 714 442 714Q322 714 234 670Q145 625 97 544Q49 463 49 350Q49 238 97 156Q145 75 234 30Q322 -14 442 -14ZM442 672Q513 672 564 632Q615 593 643 521Q671 449 671 350Q671 251 643 179Q615 107 564 68Q513 28 442 28Q372 28 320 68Q269 107 241 179Q213 251 213 350Q213 449 241 521Q269 593 320 632Q372 672 442 672Z"},"cap":700},glyphs=document.getElementById('glyphs');
+  function draw(word){return word.split('').map(function(c){return '<svg viewBox="0 0 '+G[c].w+' '+G.cap+'"><path d="'+G[c].d+'"/></svg>'}).join('')}
+  try{document.fonts.load('700 40px Cinzel')}catch(e){}
+  function size(){
+    var d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;
+    cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
+  }
+  function rnd(a,b){return a+Math.random()*(b-a)}
+  function add(t){
+    var ang=rnd(0,6.283),sp=rnd(5,20),base=t==='?'?rnd(.35,.9):rnd(.22,.8);
+    words.push({t:t,x:rnd(0,W),y:rnd(0,H),vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,
+      s:t==='?'?rnd(18,70):Math.pow(Math.random(),1.6)*40+13,
+      base:base,a:0,ta:base,sc:1,tsc:1,glow:0,tglow:0,wob:rnd(0,6.283),tw:rnd(.5,1.6)});
+  }
+  function seed(){
+    words=[];
+    for(var i=0;i<EACH;i++){add('YES');add('NO')}
+    for(i=0;i<QS;i++)add('?');
+    dust=[];
+    for(i=0;i<110;i++)dust.push({x:rnd(0,W),y:rnd(0,H),r:rnd(.4,1.5),ph:rnd(0,6.283),sp:rnd(3,12)});
+  }
+  function pick(){try{var a=new Uint8Array(1);crypto.getRandomValues(a);return a[0]<128}catch(e){return Math.random()<.5}}
+  function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+  function of(t){return words.filter(function(w){return w.t===t})}
+  function later(f,ms){timers.push(setTimeout(f,ms))}
+  function setHint(t){hint.style.opacity=0;later(function(){hint.textContent=t;hint.style.opacity=t?1:0},t?600:0)}
+
+  function run(){
+    if(phase==='run')return;
+    phase='run';timers.forEach(clearTimeout);timers=[];sr.textContent='';
+    words.forEach(function(w){w.ta=w.base;w.tsc=1;w.tglow=0});
+    tm=calm?1:6;tra=.34;ans.classList.remove('on');setHint('');
+    var yes=pick(),
+        losers=shuffle(of(yes?'NO':'YES')),winners=shuffle(of(yes?'YES':'NO')),qs=shuffle(of('?')),
+        lastFew=losers.splice(0,3),                       // the final holdouts go last, slowly
+        lastQ=qs.splice(0,2),
+        order=shuffle(losers.concat(winners.splice(0,EACH-9),qs)).concat(shuffle(lastFew.concat(lastQ))),
+        n=order.length,g=1.06,unit=6500*(g-1)/(Math.pow(g,n)-1),t=1500;
+    order.forEach(function(w,i){
+      later(function(){w.ta=0;w.tsc=.3;if(i%3===0||i>n-8)buzz(8);tm=calm?1:6-5.5*(i+1)/n},t);
+      t+=unit*Math.pow(g,i);
+    });
+    later(function(){
+      winners.forEach(function(w){w.ta=.55;w.tsc=w.s<24?1.8:1.25;w.tglow=1});
+      glyphs.innerHTML=draw(yes?'YES':'NO');ans.classList.add('on');wave=0;tra=.18;
+      tm=.5;buzz([40,60,120]);phase='done';
+      sr.textContent=yes?'Yes':'No';
+    },t+700);
+  }
+
+  var last=0;
+  function frame(now){
+    var dt=Math.min((now-last)/1000,.05);last=now;
+    m+=(tm-m)*Math.min(1,dt*1.6);
+    ctx.clearRect(0,0,W,H);ctx.textAlign='center';ctx.textBaseline='middle';
+    var cx=W/2,cy=H/2,R=Math.min(W,H)*.38,spin=(m-1)*14,j,p;
+    // breathing glow at the centre, stronger while deciding
+    var gl=.07+.035*Math.sin(now/1900)+.03*(m-1),gr=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.5);
+    gr.addColorStop(0,'rgba(70,120,255,'+gl+')');gr.addColorStop(1,'rgba(70,120,255,0)');
+    ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+    // dust
+    ctx.fillStyle='#bcd4ff';
+    for(j=0;j<dust.length;j++){
+      p=dust[j];p.ph+=dt*1.1;p.y-=p.sp*m*dt;if(p.y<-4){p.y=H+4;p.x=rnd(0,W)}
+      ctx.globalAlpha=.12+.3*(.5+.5*Math.sin(p.ph));ctx.fillRect(p.x,p.y,p.r,p.r);
+    }
+    // slow counter-rotating rings, like a dial
+    ra+=(tra-ra)*Math.min(1,dt*1.5);rot+=dt*.07*(calm?1:m);
+    ctx.strokeStyle='#7ea4ff';ctx.lineWidth=1;
+    if(wave>=0){
+      wave+=dt*.55;
+      if(wave>1)wave=-1;
+      else{ctx.globalAlpha=(1-wave)*.5;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(cx,cy,wave*Math.max(W,H)*.8,0,6.283);ctx.stroke()}
+    }
+    for(var i=0;i<words.length;i++){
+      var w=words[i],k=Math.min(1,dt*2.4);
+      w.a+=(w.ta-w.a)*k;w.sc+=(w.tsc-w.sc)*k;w.glow+=(w.tglow-w.glow)*k;
+      w.wob+=dt*w.tw;
+      w.x+=(w.vx*m+Math.cos(w.wob)*5)*dt;w.y+=(w.vy*m+Math.sin(w.wob*1.3)*5)*dt;
+      if(spin>.5){var dx=w.x-cx,dy=w.y-cy,r=Math.sqrt(dx*dx+dy*dy)||1;w.x+=-dy/r*spin*dt;w.y+=dx/r*spin*dt}   // orbit the centre while deciding
+      var pad=w.s*2.5;
+      if(w.x<-pad)w.x=W+pad;else if(w.x>W+pad)w.x=-pad;
+      if(w.y<-pad)w.y=H+pad;else if(w.y>H+pad)w.y=-pad;
+      if(w.a<.01)continue;
+      ctx.globalAlpha=w.a*(.72+.28*Math.sin(w.wob*1.7))*(1-w.glow)+w.a*w.glow;   // slow twinkle
+      ctx.font=(w.t==='?'?'500 ':'700 ')+(w.s*w.sc)+'px '+FONT;
+      if(w.glow>.02){ctx.shadowColor='#7fb8ff';ctx.shadowBlur=30*w.glow;ctx.fillStyle='#fff'}
+      else{ctx.shadowBlur=0;ctx.fillStyle=COL[w.t]}
+      ctx.fillText(w.t,w.x,w.y);
+    }
+    ctx.globalAlpha=1;ctx.shadowBlur=0;
+    requestAnimationFrame(frame);
+  }
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+  size();seed();
+  addEventListener('resize',size);
+  go.addEventListener('click',run);
+  requestAnimationFrame(function(t){last=t;frame(t)});
+})();
+</script>
+</body>
+</html>

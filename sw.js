@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the app's files and serve them when there is no network.
-const CACHE='yes-or-no-v1';
+const CACHE='yes-or-no-v2';
 const FILES=['./','index.html','manifest.webmanifest','cinzel-500.woff2','cinzel-700.woff2','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});

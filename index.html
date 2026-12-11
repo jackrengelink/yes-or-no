@@ -72,7 +72,6 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     for(i=0;i<110;i++)dust.push({x:rnd(0,W),y:rnd(0,H),r:rnd(.4,1.5),ph:rnd(0,6.283),sp:rnd(3,12)});
   }
   function pick(){try{var a=new Uint8Array(1);crypto.getRandomValues(a);return a[0]<128}catch(e){return Math.random()<.5}}
-  function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
   function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
   function of(t){return words.filter(function(w){return w.t===t})}
   function later(f,ms){timers.push(setTimeout(f,ms))}
@@ -90,13 +89,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
         order=shuffle(losers.concat(winners.splice(0,EACH-9),qs)).concat(shuffle(lastFew.concat(lastQ))),
         n=order.length,g=1.06,unit=6500*(g-1)/(Math.pow(g,n)-1),t=1500;
     order.forEach(function(w,i){
-      later(function(){w.ta=0;w.tsc=.3;if(i%3===0||i>n-8)buzz(8);tm=calm?1:6-5.5*(i+1)/n},t);
+      later(function(){w.ta=0;w.tsc=.3;tm=calm?1:6-5.5*(i+1)/n},t);
       t+=unit*Math.pow(g,i);
     });
     later(function(){
       winners.forEach(function(w){w.ta=.55;w.tsc=w.s<24?1.8:1.25;w.tglow=1});
       glyphs.innerHTML=draw(yes?'YES':'NO');ans.classList.add('on');wave=0;tra=.18;
-      tm=.5;buzz([40,60,120]);phase='done';
+      tm=.5;phase='done';
       sr.textContent=yes?'Yes':'No';
     },t+700);
   }
